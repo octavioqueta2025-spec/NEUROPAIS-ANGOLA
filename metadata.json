@@ -1,0 +1,6 @@
+{
+  "name": "NeuroPais",
+  "description": "Uma plataforma empática e segura para pais em Angola com suspeita de autismo ou atraso de fala nos seus filhos. Oferece avaliação guiada, recursos de aprendizagem e diretório de especialistas.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

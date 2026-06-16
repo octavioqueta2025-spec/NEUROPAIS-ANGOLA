@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "Professional": {
+      "title": "Professional",
+      "description": "Perfis de terapeutas infantis e pediatras mapeados no diretório",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "initials": { "type": "string" },
+        "specialty": { "type": "string" },
+        "location": { "type": "string" },
+        "city": { "type": "string", "enum": ["Luanda", "Benguela", "Huambo", "Lubango"] },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "certified": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "approved": { "type": "boolean" }
+      },
+      "required": ["id", "name", "specialty", "location", "city", "phone"]
+    },
+    "WhatsappWaitlist": {
+      "title": "WhatsappWaitlist",
+      "description": "Lista de espera ou interesses no grupo comunitário de WhatsApp",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "dateTime": { "type": "string", "format": "date-time" },
+        "contacted": { "type": "boolean" }
+      },
+      "required": ["name", "phone", "dateTime"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Mensagens de correio enviadas pelos encarregados de educação",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "message": { "type": "string" },
+        "dateTime": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "dateTime"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Artigos e leituras pedagógicas de autismo e estimulação do desenvolvimento em Angola",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "content": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "readTime": { "type": "string" },
+        "author": { "type": "string" },
+        "angolanContext": { "type": "string" },
+        "badge": { "type": "string" }
+      },
+      "required": ["id", "title", "category", "excerpt", "content", "readTime", "author", "angolanContext"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Utilizadores administradores adicionais que têm permissão de gestão",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "addedBy": { "type": "string" },
+        "addedAt": { "type": "string" }
+      },
+      "required": ["email", "addedBy", "addedAt"]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Emails subscritos para receber novos conteúdos e atividades de estimulação em casa",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "subscribedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "subscribedAt"]
+    },
+    "HeroSlide": {
+      "title": "HeroSlide",
+      "description": "Banners rotativos em destaque apresentados no painel de boas-vindas na página principal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryColor": { "type": "string" },
+        "tabName": { "type": "string" },
+        "targetTab": { "type": "string", "enum": ["home", "assessment", "directory", "blog", "about", "admin", "play", "rights"] }
+      },
+      "required": ["id", "imageUrl", "title", "description", "categoryColor", "tabName", "targetTab"]
+    },
+    "SpecialistEvaluation": {
+      "title": "SpecialistEvaluation",
+      "description": "Avaliações e avals técnicos dados por especialistas em neurodivergência e comunidade à plataforma NeuroPais",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "specialty": { "type": "string" },
+        "licenseNumber": { "type": "string" },
+        "city": { "type": "string" },
+        "rating": { "type": "integer" },
+        "endorsementType": { "type": "string", "enum": ["Aval Pleno", "Aval de Conteúdo", "Aval Comunitário"] },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "approved": { "type": "boolean" }
+      },
+      "required": ["id", "name", "specialty", "licenseNumber", "city", "rating", "endorsementType", "comment", "createdAt", "approved"]
+    }
+  },
+  "firestore": {
+    "specialist_evaluations/{evaluationId}": {
+      "schema": "SpecialistEvaluation",
+      "description": "Avaliações e avals dados por especialistas credenciados sobre a plataforma"
+    },
+    "subscribers/{subscriberId}": {
+      "schema": "Subscriber",
+      "description": "Lista de e-mails para envio de atualizações educacionais e newsletter das famílias"
+    },
+    "professionals/{professionalId}": {
+      "schema": "Professional",
+      "description": "Diretório de médicos, psicólogos e terapeutas infantis autorizados ou candidatos"
+    },
+    "whatsapp_waitlist/{entryId}": {
+      "schema": "WhatsappWaitlist",
+      "description": "Registo público de interesse no acolhimento de grupo comunitário de pais"
+    },
+    "contact_messages/{messageId}": {
+      "schema": "ContactMessage",
+      "description": "Dúvidas e orientações pessoais enviadas para correio da moderação"
+    },
+    "articles/{articleId}": {
+      "schema": "Article",
+      "description": "Blog e biblioteca activa de conteúdos dinâmicos actualizáveis pela moderação"
+    },
+    "admins/{adminEmail}": {
+      "schema": "AdminUser",
+      "description": "Lista de administradores adicionais autorizados na plataforma"
+    },
+    "hero_slides/{slideId}": {
+      "schema": "HeroSlide",
+      "description": "Slideshow de destaque para o painel rotativo de boas-vindas do portal"
+    }
+  }
+}

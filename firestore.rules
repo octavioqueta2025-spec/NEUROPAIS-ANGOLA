@@ -1,0 +1,252 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+             request.auth.token != null &&
+             request.auth.token.email == 'octavio.queta2025@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+               isSignedIn() &&
+               request.auth.token != null &&
+               request.auth.token.email != null &&
+               exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+             );
+    }
+
+    function isValidAdminUser(data) {
+      return data.email is string && data.email.size() <= 256
+        && data.addedBy is string && data.addedBy.size() <= 256
+        && data.addedAt is string && data.addedAt.size() <= 128;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidProfessional(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 256
+        && data.initials is string && data.initials.size() <= 10
+        && data.specialty is string && data.specialty.size() <= 256
+        && data.location is string && data.location.size() <= 256
+        && data.city is string && data.city.size() <= 128
+        && data.phone is string && data.phone.size() <= 64
+        && data.email is string && data.email.size() <= 256
+        && data.certified is bool
+        && data.notes is string && data.notes.size() <= 4000
+        && (!data.keys().hasAll(['approved']) || data.approved is bool);
+    }
+
+    function isValidWhatsappWaitlist(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 256
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 64
+        && data.dateTime is string && data.dateTime.size() <= 128
+        && data.contacted is bool;
+    }
+
+    function isValidContactMessage(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 256
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 256
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 10000
+        && data.dateTime is string && data.dateTime.size() <= 128;
+    }
+
+    function isValidArticle(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 512
+        && data.category is string && data.category.size() <= 128
+        && data.excerpt is string && data.excerpt.size() <= 1024
+        && data.content is list && data.content.size() > 0 && data.content.size() <= 100
+        && data.readTime is string && data.readTime.size() <= 64
+        && data.author is string && data.author.size() <= 256
+        && data.angolanContext is string && data.angolanContext.size() <= 1024
+        && (!data.keys().hasAll(['badge']) || (data.badge is string && data.badge.size() <= 128));
+    }
+
+    function isValidSubscriber(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 256
+        && data.subscribedAt is string && data.subscribedAt.size() <= 128;
+    }
+
+    function isValidHeroSlide(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.imageUrl is string && data.imageUrl.size() <= 1048576
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 256
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1024
+        && data.categoryColor is string && data.categoryColor.size() <= 64
+        && data.tabName is string && data.tabName.size() <= 128
+        && data.targetTab is string && data.targetTab.size() <= 64;
+    }
+
+    function isValidSpecialistEvaluation(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 256
+        && data.specialty is string && data.specialty.size() <= 256
+        && data.licenseNumber is string && data.licenseNumber.size() <= 128
+        && data.city is string && data.city.size() <= 128
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.endorsementType is string && data.endorsementType.size() <= 128
+        && data.comment is string && data.comment.size() > 0 && data.comment.size() <= 4000
+        && data.createdAt is string && data.createdAt.size() <= 128
+        && data.approved is bool;
+    }
+
+    // --- Collection Custom Matches ---
+
+    // 1. Professionals Collection
+    match /professionals/{professionalId} {
+      allow read: if true; // Publicly searchable directory
+      allow create: if (
+        // Public suggestion mechanism or admin manual setup
+        isValidId(professionalId) && isValidProfessional(incoming()) && (
+          isAdmin() || (
+            // A public parent submission starts with uncertified status and unapproved
+            incoming().certified == false &&
+            incoming().approved == false
+          )
+        )
+      );
+      allow update: if (
+        // Only administration can certify, edit details or toggle certificates
+        isAdmin() && isValidId(professionalId) && isValidProfessional(incoming())
+      );
+      allow delete: if (
+        // Administrative removal only
+        isAdmin() && isValidId(professionalId)
+      );
+    }
+
+    // 2. WhatsApp Waitlist Collection
+    match /whatsapp_waitlist/{entryId} {
+      // General list is strictly protected (PII protection - isolation)
+      allow list: if isAdmin();
+      allow get: if isAdmin();
+      
+      // Public is allowed to register their interest
+      allow create: if (
+        isValidId(entryId) && isValidWhatsappWaitlist(incoming()) && (
+          incoming().contacted == false // Must start uncontacted
+        )
+      );
+      allow update: if (
+        isAdmin() && isValidId(entryId) && isValidWhatsappWaitlist(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['contacted'])
+        )
+      );
+      allow delete: if (
+        isAdmin() && isValidId(entryId)
+      );
+    }
+
+    // 3. Contact Messages Collection
+    match /contact_messages/{messageId} {
+      // General list and individual reads are restricted to administrator (PII isolation)
+      allow list: if isAdmin();
+      allow get: if isAdmin();
+      
+      // Public can send message
+      allow create: if (
+        isValidId(messageId) && isValidContactMessage(incoming())
+      );
+      // Admins can update a message (e.g. to mark as replied or store reply text)
+      allow update: if isAdmin();
+      allow delete: if (
+        isAdmin() && isValidId(messageId)
+      );
+    }
+
+    // 4. Articles Collection
+    match /articles/{articleId} {
+      allow read: if true; // Publicly readable articles
+      allow create: if (
+        isAdmin() && isValidId(articleId) && isValidArticle(incoming())
+      );
+      allow update: if (
+        isAdmin() && isValidId(articleId) && isValidArticle(incoming())
+      );
+      allow delete: if (
+        isAdmin() && isValidId(articleId)
+      );
+    }
+
+    // 5. Admins Collection
+    match /admins/{adminEmail} {
+      allow get: if isSignedIn();
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && adminEmail is string && adminEmail.size() <= 256 && isValidAdminUser(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // 6. Subscribers Collection
+    match /subscribers/{subscriberId} {
+      // General list and reads are strictly restricted to admins (PII isolation)
+      allow list: if isAdmin();
+      allow get: if isAdmin();
+
+      // Anyone (public) can sign up (handles brand new registrations and updates)
+      allow create, update: if (
+        isValidId(subscriberId) && isValidSubscriber(incoming())
+      );
+
+      // Deletion is permitted by admins (e.g. manually purging or unsubscribe)
+      allow delete: if (
+        isAdmin() && isValidId(subscriberId)
+      );
+    }
+
+    // 7. Hero Slides Collection
+    match /hero_slides/{slideId} {
+      allow read: if true; // Publicly readable slideshow
+      allow create: if (
+        isAdmin() && isValidId(slideId) && isValidHeroSlide(incoming())
+      );
+      allow update: if (
+        isAdmin() && isValidId(slideId) && isValidHeroSlide(incoming())
+      );
+      allow delete: if (
+        isAdmin() && isValidId(slideId)
+      );
+    }
+
+    // 8. Specialist Evaluations Collection
+    match /specialist_evaluations/{evaluationId} {
+      allow read: if true; // Publicly readable evaluations
+      allow create: if (
+        isValidId(evaluationId) && isValidSpecialistEvaluation(incoming()) && (
+          isAdmin() || incoming().approved == false
+        )
+      );
+      allow update: if (
+        isAdmin() && isValidId(evaluationId) && isValidSpecialistEvaluation(incoming())
+      );
+      allow delete: if (
+        isAdmin() && isValidId(evaluationId)
+      );
+    }
+  }
+}
